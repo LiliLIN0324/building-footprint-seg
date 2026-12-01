@@ -5,6 +5,8 @@
     plan: free
     buildCommand: "npm install"
     startCommand: "node web/server.mjs"
+    healthCheckPath: /healthz
+    autoDeploy: true
     envVars:
       - key: HOST
         value: 0.0.0.0

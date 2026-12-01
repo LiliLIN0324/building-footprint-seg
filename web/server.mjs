@@ -29,6 +29,10 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': TYPES['.json'] });
     return res.end(cfg);
   }
+  if (path === '/healthz') {
+    res.writeHead(200, { 'content-type': TYPES['.json'] });
+    return res.end(JSON.stringify({ ok: true, service: 'building-footprint-seg', readonly: true }));
+  }
   const file = safeJoin(PUBLIC, path);
   if (!file) { res.writeHead(403); return res.end('forbidden'); }
   try {
