@@ -155,16 +155,32 @@ $('file').addEventListener('change', e => e.target.files[0] && readFile(e.target
 $('drop').addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) readFile(f); });
 
 $('copySkill').addEventListener('click', async () => {
-  try {
-    const md = await (await fetch('SKILL.md')).text();
-    await navigator.clipboard.writeText(md);
-    $('copySkill').textContent = '已复制';
-    setTimeout(() => $('copySkill').textContent = '一键复制 Skill', 1600);
-  } catch(e){ alert('复制失败：' + e.message); }
+  const sources = [
+    'SKILL.md',
+    '../SKILL.md',
+    'https://raw.githubusercontent.com/LiliLIN0324/building-footprint-seg/main/SKILL.md'
+  ];
+  for (const src of sources) {
+    try {
+      const r = await fetch(src, { cache: 'no-store' });
+      if (!r.ok) continue;
+      const md = await r.text();
+      if (!md.trim()) continue;
+      await navigator.clipboard.writeText(md);
+      $('copySkill').textContent = '已复制';
+      setTimeout(() => $('copySkill').textContent = '一键复制 Skill', 1600);
+      return;
+    } catch (e) { /* 下一个源 */ }
+  }
+  alert('复制失败：取不到 SKILL.md，请直接打开仓库文件');
 });
 $('star').addEventListener('click', async () => {
-  try { const c = await (await fetch('config.json')).json(); window.open(c.githubRepo, '_blank'); }
-  catch(e){ window.open('https://github.com/LiliLIN0324', '_blank'); }
+  const fallback = 'https://github.com/LiliLIN0324/building-footprint-seg';
+  try {
+    const r = await fetch('config.json', { cache: 'no-store' });
+    const c = r.ok ? await r.json() : {};
+    window.open(c.githubRepo || fallback, '_blank');
+  } catch (e) { window.open(fallback, '_blank'); }
 });
 
 refresh();
