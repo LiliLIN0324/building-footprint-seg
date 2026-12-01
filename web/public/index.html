@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>影像建筑轮廓提取 · building-footprint-seg</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  :root { --ink:#16181d; --sub:#6b7280; --line:#e5e7eb; --accent:#c8102e; --bg:#f7f7f8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; color:var(--ink); background:var(--bg); }
+  header { display:flex; align-items:center; gap:12px; padding:12px 20px; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:900; }
+  header h1 { font-size:15px; margin:0; font-weight:600; }
+  header .tag { font-size:12px; color:var(--sub); border:1px solid var(--line); border-radius:999px; padding:1px 8px; }
+  header .sp { flex:1; }
+  button, .btn { font:inherit; cursor:pointer; border:1px solid var(--line); background:#fff; border-radius:8px; padding:6px 12px; }
+  button:hover { border-color:#c9ccd1; }
+  .primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .primary:hover { filter:brightness(1.05); }
+  main { display:grid; grid-template-columns:360px 1fr; height:calc(100vh - 57px); }
+  aside { overflow:auto; padding:16px 20px; background:#fff; border-right:1px solid var(--line); }
+  #map { height:100%; }
+  section { margin-bottom:22px; }
+  h2 { font-size:13px; text-transform:none; color:var(--sub); font-weight:600; margin:0 0 8px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  label { display:block; font-size:12px; color:var(--sub); margin-bottom:3px; }
+  input[type=number], input[type=text] { width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:7px; font:inherit; }
+  pre { background:#0f1115; color:#d7dae0; padding:10px 12px; border-radius:8px; overflow:auto; font-size:12px; line-height:1.55; margin:8px 0 0; }
+  .stats { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+  .stat { border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
+  .stat b { display:block; font-size:18px; font-weight:650; font-variant-numeric:tabular-nums; }
+  .stat span { font-size:12px; color:var(--sub); }
+  .hint { font-size:12px; color:var(--sub); }
+  .drop { border:1px dashed #cfd3da; border-radius:8px; padding:14px; text-align:center; color:var(--sub); font-size:12px; }
+  .drop.over { border-color:var(--accent); color:var(--accent); }
+  footer { padding:10px 20px; font-size:12px; color:var(--sub); border-top:1px solid var(--line); background:#fff; }
+  code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>影像建筑轮廓提取</h1>
+  <span class="tag">SegFormer-b0 · SCNet CPU</span>
+  <span class="sp"></span>
+  <button id="copySkill">一键复制 Skill</button>
+  <button id="star" class="primary">Star</button>
+</header>
+
+<main>
+  <aside>
+    <section>
+      <h2>场地范围（WGS84）</h2>
+      <div class="grid2">
+        <div><label>minLon</label><input id="lon1" type="number" step="0.0001" value="120.0830"></div>
+        <div><label>minLat</label><input id="lat1" type="number" step="0.0001" value="30.3010"></div>
+        <div><label>maxLon</label><input id="lon2" type="number" step="0.0001" value="120.0940"></div>
+        <div><label>maxLat</label><input id="lat2" type="number" step="0.0001" value="30.3120"></div>
+      </div>
+      <div class="grid2" style="margin-top:8px">
+        <div><label>zoom</label><input id="zoom" type="number" value="18" min="15" max="20"></div>
+        <div><label>阈值</label><input id="thr" type="number" value="0.5" step="0.05" min="0.2" max="0.9"></div>
+      </div>
+      <p class="hint" id="tileInfo">—</p>
+    </section>
+
+    <section>
+      <h2>① 取权重和影像</h2>
+      <pre id="cmd1"></pre>
+    </section>
+
+    <section>
+      <h2>② 集群上跑</h2>
+      <pre id="cmd2"></pre>
+    </section>
+
+    <section>
+      <h2>结果</h2>
+      <div class="drop" id="drop">把 buildings.geojson 拖进来，或点击选择</div>
+      <input id="file" type="file" accept=".geojson,.json" hidden />
+      <div class="stats" style="margin-top:10px">
+        <div class="stat"><b id="sCount">—</b><span>建筑数</span></div>
+        <div class="stat"><b id="sArea">—</b><span>合计面积 m²</span></div>
+        <div class="stat"><b id="sMed">—</b><span>中位数 m²</span></div>
+        <div class="stat"><b id="sMax">—</b><span>最大 m²</span></div>
+      </div>
+    </section>
+  </aside>
+
+  <div id="map"></div>
+</main>
+
+<footer>只出矢量建筑轮廓，不出栅格交付物。精度以真值比对为准，栋数不等于准确率。</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const map = L.map('map', { zoomControl:true }).setView([30.3065, 120.0885], 16);
+
+L.tileLayer('https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}', {
+  subdomains:['1','2','3','4'], maxZoom:19, attribution:'高德卫星'
+}).addTo(map);
+
+let layer = null, bboxRect = null;
+
+function bbox(){
+  return [+$('lon1').value, +$('lat1').value, +$('lon2').value, +$('lat2').value];
+}
+function tilesFor([a,b,c,d], z){
+  const x1 = Math.floor((a+180)/360*2**z), x2 = Math.floor((c+180)/360*2**z);
+  const y1 = Math.floor((1-Math.log(Math.tan(b*Math.PI/180)+1/Math.cos(b*Math.PI/180))/Math.PI)/2*2**z);
+  const y2 = Math.floor((1-Math.log(Math.tan(d*Math.PI/180)+1/Math.cos(d*Math.PI/180))/Math.PI)/2*2**z);
+  return { x1, x2, y1:Math.min(y1,y2), y2:Math.max(y1,y2), n:(x2-x1+1)*(Math.abs(y2-y1)+1) };
+}
+function refresh(){
+  const bb = bbox(), z = +$('zoom').value, t = tilesFor(bb, z);
+  $('tileInfo').textContent = `瓦片 ${t.n} 张（z=${z}，约 ${(156543*Math.cos(bb[1]*Math.PI/180)/2**z).toFixed(2)} m/px）`;
+  $('cmd1').textContent = `python scripts/fetch_inputs.py --bbox ${bb.join(',')} --zoom ${z} --out ./work`;
+  $('cmd2').textContent =
+`# 上传 work/model/* 与 work/tiles.zip 到 /public/share/<共享池>
+cd /public/share/lililin && module load apps/PyTorch/1.10/dtk-22.04-py37 && \\
+  export OMP_NUM_THREADS=4 && python3 extract.py --work . --out out --threshold ${$('thr').value}
+# nprocs=4  memoryMb=7600  队列 Agent1（内存/核 ≤1900MB）`;
+
+  if (bboxRect) map.removeLayer(bboxRect);
+  bboxRect = L.rectangle([[bb[1],bb[0]],[bb[3],bb[2]]], { color:'#c8102e', weight:1, fill:false }).addTo(map);
+  map.fitBounds(bboxRect.getBounds(), { padding:[20,20] });
+}
+['lon1','lat1','lon2','lat2','zoom','thr'].forEach(id => $(id).addEventListener('input', refresh));
+
+function drawGeoJSON(gj){
+  if (layer) map.removeLayer(layer);
+  const feats = (gj.features || []).filter(f => f.geometry);
+  layer = L.geoJSON({ type:'FeatureCollection', features:feats }, {
+    style: () => ({ color:'#c8102e', weight:1.2, fillColor:'#c8102e', fillOpacity:0.22 })
+  }).addTo(map);
+  if (feats.length) map.fitBounds(layer.getBounds(), { padding:[20,20] });
+
+  const areas = feats.map(f => +(f.properties && f.properties.area_m2) || 0).filter(v => v > 0).sort((a,b)=>a-b);
+  const sum = areas.reduce((a,b)=>a+b, 0);
+  const med = areas.length ? (areas.length % 2 ? areas[(areas.length-1)/2] : (areas[areas.length/2-1]+areas[areas.length/2])/2) : 0;
+  $('sCount').textContent = feats.length;
+  $('sArea').textContent = Math.round(sum).toLocaleString();
+  $('sMed').textContent = Math.round(med).toLocaleString();
+  $('sMax').textContent = areas.length ? Math.round(areas[areas.length-1]).toLocaleString() : '—';
+}
+function readFile(f){
+  const r = new FileReader();
+  r.onload = () => { try { drawGeoJSON(JSON.parse(r.result)); } catch(e){ alert('不是合法 GeoJSON：' + e.message); } };
+  r.readAsText(f);
+}
+$('drop').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', e => e.target.files[0] && readFile(e.target.files[0]));
+['dragover','dragenter'].forEach(ev => $('drop').addEventListener(ev, e => { e.preventDefault(); $('drop').classList.add('over'); }));
+['dragleave','drop'].forEach(ev => $('drop').addEventListener(ev, e => { e.preventDefault(); $('drop').classList.remove('over'); }));
+$('drop').addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) readFile(f); });
+
+$('copySkill').addEventListener('click', async () => {
+  try {
+    const md = await (await fetch('SKILL.md')).text();
+    await navigator.clipboard.writeText(md);
+    $('copySkill').textContent = '已复制';
+    setTimeout(() => $('copySkill').textContent = '一键复制 Skill', 1600);
+  } catch(e){ alert('复制失败：' + e.message); }
+});
+$('star').addEventListener('click', async () => {
+  try { const c = await (await fetch('config.json')).json(); window.open(c.githubRepo, '_blank'); }
+  catch(e){ window.open('https://github.com/LiliLIN0324', '_blank'); }
+});
+
+refresh();
+</script>
+</body>
+</html>

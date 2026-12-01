@@ -1,0 +1,11 @@
+﻿{
+  "name": "building-footprint-seg",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "影像建筑轮廓提取：SegFormer-b0 + SCNet CPU 队列，输出矢量 GeoJSON",
+  "scripts": {
+    "web": "node web/server.mjs"
+  },
+  "engines": { "node": ">=20" }
+}

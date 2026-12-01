@@ -1,0 +1,17 @@
+﻿部署说明（building-footprint-seg 查看页）
+
+一、本地
+  node web/server.mjs            # 打开 http://127.0.0.1:4180
+  PORT=4181 node web/server.mjs  # 换端口
+页面只读：拖入 buildings.geojson 看轮廓与统计，改 bbox 生成命令。不连集群、不写库。
+
+二、Render（和 place-aoi-backfill 同路子）
+  1. 把本目录单独建仓：LiliLIN0324/building-footprint-seg
+  2. Render → New → Web Service → 选该仓库
+  3. Runtime: Node；Build Command 留空；Start Command: node web/server.mjs
+  4. 环境变量：HOST=0.0.0.0，PORT=10000（Render 会自动注入 PORT，按其值为准）
+  5. web/config.json 的 githubRepo 保持真实仓库地址，Star 按钮才会跳对地方
+
+三、注意
+  - 页面用高德卫星瓦片与 Leaflet CDN，浏览器需能访问外网。
+  - 仓库里不要提交模型权重、tiles.zip 与 out/，已在 .gitignore 里排除。
