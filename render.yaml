@@ -3,10 +3,10 @@
     name: building-footprint-seg
     runtime: node
     plan: free
-    buildCommand: ""
+    buildCommand: "npm install"
     startCommand: "node web/server.mjs"
     envVars:
       - key: HOST
         value: 0.0.0.0
-      - key: PORT
-        value: 10000
+      - key: NODE_VERSION
+        value: "22"
