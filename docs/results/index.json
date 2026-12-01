@@ -1,0 +1,22 @@
+[
+  {
+    "id": "zijingang",
+    "name": "浙江大学紫金港校区",
+    "file": "results/zijingang.geojson",
+    "bbox": [
+      120.077118,
+      30.302847,
+      120.089478,
+      30.314699
+    ],
+    "zoom": 18,
+    "threshold": 0.5,
+    "count": 176,
+    "areaM2": 346907,
+    "medianM2": 948,
+    "maxM2": 19636,
+    "date": "2026-12-02",
+    "source": "segformer-b0-building-footprints",
+    "note": "首轮基线，未与真值对齐；大面多为相邻楼体粘连"
+  }
+]

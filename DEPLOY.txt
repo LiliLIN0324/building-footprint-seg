@@ -3,7 +3,7 @@
 一、本地
   node web/server.mjs            # 打开 http://127.0.0.1:4180
   PORT=4181 node web/server.mjs  # 换端口
-页面只读：拖入 buildings.geojson 看轮廓与统计，改 bbox 生成命令。不连集群、不写库、不要密钥。
+页面只读：框选范围即看已有成果的建筑，改 bbox 生成命令，也可拖入自己的 buildings.geojson。不连集群、不写库、不要密钥。
 
 二、线上（已部署，直接用）
   查看页   https://building-footprint-seg.onrender.com
