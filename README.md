@@ -34,13 +34,24 @@ python scripts/evaluate.py --truth truth.geojson --pred out/buildings.geojson --
 
 ## 查看页
 
+本地：
+
 ```bash
 node web/server.mjs      # http://127.0.0.1:4180
 ```
 
-改 bbox 生成命令、拖入 `buildings.geojson` 叠加等高线一样看轮廓、看栋数与面积分布。页面只读，不连集群、不写库。
+改 bbox 生成命令、拖入 `buildings.geojson` 叠加等高线一样看轮廓、看栋数与面积分布。页面只读，不连集群、不写库，不需要任何密钥。
 
-部署到 Render 见 `DEPLOY.txt`，形态与 `place-aoi-backfill` 一致。
+线上（已部署，打开即用）：
+
+- https://building-footprint-seg.onrender.com — Render Blueprint 部署，`render.yaml` 即部署契约，同域还提供 `/healthz`、`/SKILL.md`、`/config.json`。
+- https://lililin0324.github.io/building-footprint-seg/ — GitHub Pages 静态版，不吃冷启动，适合贴给别人看。
+
+重新部署的步骤见 `DEPLOY.txt`，形态与 `place-aoi-backfill` 一致。
+
+### Render 免费实例的冷启动
+
+闲置约 15 分钟后实例休眠。休眠后第一次访问要先等 30–60 秒（页面一直转圈、`/healthz` 也不回），这一次握手完成后就恢复正常，刷新即可。这是免费档的既定行为，不是部署坏了；要长期不睡就只能升级付费实例，或者直接用上面的 Pages 静态版。
 
 ## 精度口径
 
@@ -54,6 +65,7 @@ node web/server.mjs      # http://127.0.0.1:4180
 - transformers 4.19 不认 safetensors，脚本自带极简解析器。
 - sbatch 内存/核数比 ≤ 约 1900 MB/核。
 - 瓦片是 GCJ-02 网格，脚本内部转 WGS-84 输出，别在外部再转一次。
+- Render 免费实例会休眠，首次访问有 30–60 秒冷启动；要稳定对外就换 Pages 静态版或付费实例。
 
 ## 不做的事
 
